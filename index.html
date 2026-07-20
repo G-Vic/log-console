@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="面向运维团队的服务器、Kubernetes 与 Docker 日志查看控制台。"
+    />
+    <title>LogHarbor · 服务日志控制台</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-lockup" aria-label="LogHarbor 日志控制台">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <div>
+            <strong>LOGHARBOR</strong>
+            <small>服务日志控制台</small>
+          </div>
+        </div>
+
+        <div class="topbar-center" aria-hidden="true">
+          <span>INFRA / OBSERVABILITY</span>
+          <i></i>
+          <span>CN-SH-01</span>
+        </div>
+
+        <div class="topbar-actions">
+          <span class="environment-pill" id="apiStatusPill"><i></i><span id="apiStatusText">检测实时服务…</span></span>
+          <button class="icon-button" id="themeButton" type="button" aria-label="切换显示密度" title="切换显示密度">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M9 18h6"/></svg>
+          </button>
+          <div class="user-avatar" title="当前用户：运维管理员">GL</div>
+        </div>
+      </header>
+
+      <aside class="sidebar">
+        <div class="sidebar-heading">
+          <div>
+            <span class="eyebrow">RESOURCE TREE</span>
+            <h2>资源目录</h2>
+          </div>
+          <button class="square-button" id="newDirectoryButton" type="button" aria-label="新建目录" title="新建目录">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+
+        <nav class="directory-tree" id="directoryTree" aria-label="服务器目录"></nav>
+
+        <div class="sidebar-footer">
+          <div class="health-orbit" aria-hidden="true"><span></span></div>
+          <div>
+            <strong>节点状态正常</strong>
+            <span id="sidebarStatus">3 / 4 服务在线</span>
+          </div>
+          <button class="plain-icon" type="button" aria-label="查看节点状态">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <section class="workspace-header">
+          <div>
+            <div class="breadcrumb"><span>资源目录</span><i>/</i><strong id="breadcrumbDirectory">生产环境</strong></div>
+            <h1 id="workspaceTitle">生产环境</h1>
+            <p><span id="serverCountLabel">2 台服务器</span><i></i><span id="connectedCountLabel">1 个活跃连接</span></p>
+          </div>
+          <button class="primary-button" id="newServerButton" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            新增服务器
+          </button>
+        </section>
+
+        <div class="api-mode-notice" id="apiModeNotice" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4m0 4h.01"/><circle cx="12" cy="12" r="9"/></svg>
+          <div><strong>当前是静态演示模式</strong><span>实时查询请在本目录运行 <code>npm start</code>，然后<a href="http://127.0.0.1:4173">打开实时页面</a>。</span></div>
+        </div>
+
+        <section class="server-section" aria-labelledby="server-section-title">
+          <div class="section-label-row">
+            <h2 id="server-section-title">SSH 服务</h2>
+            <span id="serverSectionMeta">选择一个服务以查看工作负载</span>
+          </div>
+          <div class="server-strip" id="serverStrip"></div>
+        </section>
+
+        <section class="console-section" id="consoleSection" aria-live="polite">
+          <div class="empty-console" id="emptyConsole">
+            <div class="empty-radar" aria-hidden="true"><span></span><i></i></div>
+            <span class="eyebrow">NO ACTIVE CONNECTION</span>
+            <h2>连接服务器后查看工作负载</h2>
+            <p>请选择一个 SSH 服务并建立连接，系统将读取对应 K8s 或 Docker space 下的 Pod。</p>
+          </div>
+
+          <div class="connected-console" id="connectedConsole" hidden>
+            <div class="query-toolbar">
+              <div class="connection-identity">
+                <span class="live-dot"></span>
+                <div>
+                  <small>CONNECTED TO</small>
+                  <strong id="connectedServerName">api-prod-sh-01</strong>
+                </div>
+                <code id="connectedHost">10.24.18.42:22</code>
+              </div>
+
+              <div class="query-controls">
+                <label class="field-control compact-control">
+                  <span>运行环境</span>
+                  <select id="runtimeSelect" aria-label="选择运行环境">
+                    <option value="k8s">Kubernetes</option>
+                    <option value="docker">Docker</option>
+                  </select>
+                </label>
+                <label class="field-control compact-control">
+                  <span>SPACE / NAMESPACE</span>
+                  <select id="spaceSelect" aria-label="选择 space"></select>
+                </label>
+                <button class="refresh-button" id="refreshButton" type="button" aria-label="刷新工作负载" title="刷新工作负载">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="query-command-bar">
+              <div class="command-label">
+                <span>QUERY COMMAND</span>
+                <i>根据 Namespace 与查询关键词实时生成</i>
+              </div>
+              <code id="commandPreview">kubectl get pod -n dt | grep customer</code>
+              <button id="copyCommandButton" type="button" aria-label="复制查询命令" title="复制查询命令">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                复制
+              </button>
+            </div>
+
+            <div class="workload-panel">
+              <div class="workload-header">
+                <div>
+                  <span class="eyebrow">WORKLOAD DISCOVERY</span>
+                  <h2>工作负载</h2>
+                </div>
+                <div class="filter-group">
+                  <label class="search-field">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                    <input id="podSearchInput" type="search" value="customer" placeholder="按 Pod 名称查询，例如 customer" autocomplete="off" />
+                    <kbd>/</kbd>
+                  </label>
+                  <label class="status-filter">
+                    <span class="sr-only">按状态筛选</span>
+                    <select id="statusSelect">
+                      <option value="all">全部状态</option>
+                      <option value="Running">Running</option>
+                      <option value="Pending">Pending</option>
+                      <option value="Failed">Failed</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div class="result-summary">
+                <span id="resultSummaryText">匹配到 4 个 Pod</span>
+                  <span class="display-cap" id="displayCap"><i></i> 最多选择 2 个，可在大屏中切换布局</span>
+              </div>
+              <div class="workload-error" id="workloadError" role="alert" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4m0 4h.01"/><circle cx="12" cy="12" r="9"/></svg>
+                <span></span>
+              </div>
+
+              <div class="pod-table-wrap">
+                <table class="pod-table">
+                  <thead>
+                    <tr>
+                      <th>NAME</th>
+                      <th>READY</th>
+                      <th>STATUS</th>
+                      <th>RESTARTS</th>
+                      <th>AGE</th>
+                      <th><span class="sr-only">日志操作</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="podTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <section class="logs-section" aria-labelledby="logs-heading" hidden>
+              <div class="logs-heading-row">
+                <div>
+                  <span class="eyebrow">DEDICATED VIEWER</span>
+                  <h2 id="logs-heading">日志大屏</h2>
+                </div>
+                <div class="log-global-actions">
+                  <span class="streaming-indicator selection-indicator"><i></i> 已选 <b id="selectedLogCount">0</b> 个</span>
+                  <button class="primary-button open-viewer-button" id="openLogViewerButton" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 13v6H5V6h6"/></svg>
+                    当前页面查看
+                  </button>
+                </div>
+              </div>
+              <div class="log-limit-notice" id="logLimitNotice" role="status">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4m0 4h.01"/><circle cx="12" cy="12" r="9"/></svg>
+                <span>当前选择 2 / 4 个 Pod；日志大屏支持左右、上下布局和字体缩放。</span>
+              </div>
+              <div class="log-grid" id="logGrid"></div>
+              <div class="logs-empty" id="logsEmpty" hidden>
+                <span>∅</span>
+                <strong>暂未选择日志</strong>
+                <p>点击工作负载列表中的“选择日志”，最多可选择 2 个。</p>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="modal" id="directoryModal">
+      <form method="dialog" id="directoryForm">
+        <div class="modal-topline"></div>
+        <div class="modal-header">
+          <div>
+            <span class="eyebrow">CREATE DIRECTORY</span>
+            <h2>新建资源目录</h2>
+          </div>
+          <button class="modal-close" value="cancel" aria-label="关闭" type="submit">×</button>
+        </div>
+        <p class="modal-description">目录将创建在默认根目录下，用于按环境或业务线管理 SSH 服务。</p>
+        <label class="form-field">
+          <span>目录名称</span>
+          <input name="directoryName" id="directoryNameInput" required maxlength="20" placeholder="例如：预发布环境" />
+        </label>
+        <div class="modal-actions">
+          <button class="secondary-button" value="cancel" type="submit">取消</button>
+          <button class="primary-button" value="default" type="submit">创建目录</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="modal server-modal" id="serverModal">
+      <form method="dialog" id="serverForm">
+        <div class="modal-topline"></div>
+        <div class="modal-header">
+          <div>
+            <span class="eyebrow">NEW SSH TARGET</span>
+            <h2>新增 SSH 服务</h2>
+          </div>
+          <button class="modal-close" value="cancel" aria-label="关闭" type="submit">×</button>
+        </div>
+        <p class="modal-description">连接配置将持久化保存至「<strong id="serverTargetDirectory">生产环境</strong>」，服务重启后仍会显示。</p>
+        <div class="form-grid">
+          <label class="form-field form-field-wide">
+            <span>服务名称</span>
+            <input name="name" required maxlength="30" placeholder="例如：api-prod-sh-03" />
+          </label>
+          <label class="form-field form-field-wide">
+            <span>主机地址</span>
+            <input name="host" required placeholder="10.24.18.44 或 server.example.com" />
+          </label>
+          <label class="form-field">
+            <span>SSH 端口</span>
+            <input name="port" required type="number" value="22" min="1" max="65535" />
+          </label>
+          <label class="form-field">
+            <span>用户名</span>
+            <input name="username" required value="ops" placeholder="ops" />
+          </label>
+          <label class="form-field">
+            <span>认证方式</span>
+            <select name="authType" id="authTypeSelect">
+              <option value="password">密码</option>
+              <option value="key">SSH 私钥文件</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span id="credentialLabel">SSH 密码</span>
+            <input name="credential" id="credentialInput" type="password" required placeholder="输入 SSH 密码" autocomplete="new-password" />
+          </label>
+          <label class="form-field">
+            <span>默认运行环境</span>
+            <select name="runtime">
+              <option value="k8s">Kubernetes</option>
+              <option value="docker">Docker</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>默认 Space</span>
+            <input name="space" required value="dt" placeholder="dt" />
+          </label>
+        </div>
+        <div class="security-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <span>主机、端口、用户名等配置会保存；密码或私钥正文只进入本机 Node 进程内存，不写入连接配置文件。</span>
+        </div>
+        <div class="modal-actions">
+          <button class="secondary-button" value="cancel" type="submit">取消</button>
+          <button class="primary-button" value="default" type="submit">保存服务</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="modal credential-modal" id="credentialModal">
+      <form method="dialog" id="credentialForm">
+        <div class="modal-topline"></div>
+        <div class="modal-header">
+          <div>
+            <span class="eyebrow">RE-AUTHENTICATE</span>
+            <h2>重新认证 SSH</h2>
+          </div>
+          <button class="modal-close" value="cancel" aria-label="关闭重新认证" type="submit">×</button>
+        </div>
+        <p class="modal-description">已恢复连接「<strong id="credentialServerName">—</strong>」的配置。凭据未落盘，请重新输入后连接。</p>
+        <label class="form-field">
+          <span id="reconnectCredentialLabel">SSH 密码</span>
+          <input name="credential" id="reconnectCredentialInput" type="password" required autocomplete="new-password" placeholder="输入 SSH 密码" />
+        </label>
+        <div class="security-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <span>凭据仅用于本次本机 SSH 会话；服务重启后不会自动重连。</span>
+        </div>
+        <div class="modal-actions">
+          <button class="secondary-button" value="cancel" type="submit">取消</button>
+          <button class="primary-button" value="connect" type="submit">认证并连接</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="modal danger-modal" id="deleteServerModal">
+      <form method="dialog" id="deleteServerForm">
+        <div class="modal-topline danger-line"></div>
+        <div class="modal-header">
+          <div>
+            <span class="eyebrow danger-eyebrow">DELETE SSH TARGET</span>
+            <h2>删除连接信息</h2>
+          </div>
+          <button class="modal-close" value="cancel" aria-label="关闭删除确认" type="submit">×</button>
+        </div>
+        <p class="modal-description">即将从当前环境分组中删除「<strong id="deleteServerName">—</strong>」。该操作只删除保存的连接信息，不会操作远端服务器。</p>
+        <div class="danger-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4m0 4h.01"/><circle cx="12" cy="12" r="9"/></svg>
+          删除后，该连接对应的工作负载与日志窗口将立即关闭。
+        </div>
+        <div class="modal-actions">
+          <button class="secondary-button" value="cancel" type="submit">取消</button>
+          <button class="danger-button" id="confirmDeleteServerButton" value="confirm" type="submit">确认删除</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

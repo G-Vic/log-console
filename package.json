@@ -1,0 +1,15 @@
+{
+  "name": "logharbor-console",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local SSH gateway and web console for real-time Kubernetes pod logs.",
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check app.js && node --check logs.js && node --check server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ssh2": "1.17.0"
+  }
+}

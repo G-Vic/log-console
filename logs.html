@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LogHarbor · 实时日志大屏</title>
+    <link rel="stylesheet" href="logs.css" />
+  </head>
+  <body>
+    <header class="viewer-toolbar">
+      <div class="viewer-brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div>
+          <strong>LOGHARBOR</strong>
+          <span>实时日志大屏</span>
+        </div>
+      </div>
+
+      <div class="viewer-context" aria-label="当前日志上下文">
+        <label class="context-selector server-selector" for="serverSelect"><small>SERVER</small><select id="serverSelect" aria-label="切换日志服务器"><option value="">正在读取…</option></select></label>
+        <span><small>RUNTIME</small><b id="runtimeLabel">K8S</b></span>
+        <label class="context-selector space-selector" for="spaceSelect"><small>SPACE</small><select id="spaceSelect" aria-label="切换日志空间"><option value="dt">dt</option></select></label>
+        <div class="pod-picker" id="podPicker">
+          <button class="pod-picker-trigger" id="podPickerButton" type="button" aria-expanded="false" aria-controls="podPickerMenu">
+            <span><small>PODS</small><b id="podPickerSummary">1 / 2 已选择</b></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+          </button>
+          <div class="pod-picker-menu" id="podPickerMenu" role="dialog" aria-label="选择或切换 Pod" hidden>
+            <div class="pod-picker-menu-header">
+              <div><strong>选择日志 Pod</strong><span id="podPickerFilterLabel">读取工作负载中…</span></div>
+              <span>最多 2 个</span>
+            </div>
+            <div class="pod-picker-options" id="podPickerOptions">
+              <div class="pod-picker-loading"><i></i>正在读取 Pod 列表…</div>
+            </div>
+          </div>
+        </div>
+        <span class="global-stream-state" id="globalStreamState"><i></i><b>CONNECTING</b></span>
+      </div>
+
+      <div class="viewer-controls">
+        <button class="toolbar-button metrics-trigger" id="metricsButton" type="button" aria-expanded="false" aria-controls="metricsDrawer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18M5 16V9M10 16V5M15 16v-3M20 16V8"/></svg>
+          <span><small>POD 监控</small><b id="metricsButtonSummary">未打开</b></span>
+        </button>
+        <div class="log-search-control" id="logSearchControl">
+          <button class="toolbar-button search-config-trigger" id="searchConfigButton" type="button" aria-expanded="false" aria-controls="searchConfigMenu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+            <span><small>日志检索</small><b id="searchConfigSummary">未启用</b></span>
+          </button>
+          <form class="search-config-menu" id="searchConfigMenu" role="dialog" aria-label="日志检索配置" hidden>
+            <header>
+              <div><strong>日志检索</strong><span>应用于所有已打开的 Pod</span></div>
+              <span>LIVE BUFFER</span>
+            </header>
+            <label class="search-keyword-field" for="logSearchKeyword">
+              <span>关键词</span>
+              <input id="logSearchKeyword" name="keyword" type="search" placeholder="例如 ERROR、customer" autocomplete="off" />
+            </label>
+            <div class="search-context-fields">
+              <label for="logSearchBefore"><span>上文行数</span><input id="logSearchBefore" name="before" type="number" min="0" max="50" value="2" /></label>
+              <label for="logSearchAfter"><span>下文行数</span><input id="logSearchAfter" name="after" type="number" min="0" max="50" value="2" /></label>
+            </div>
+            <label class="search-case-option" for="logSearchCaseSensitive">
+              <input id="logSearchCaseSensitive" name="caseSensitive" type="checkbox" />
+              <span><strong>区分大小写</strong><small>关闭时 ERROR 与 error 视为相同</small></span>
+            </label>
+            <footer>
+              <button class="search-clear-button" id="searchClearButton" type="button">清除检索</button>
+              <button class="search-apply-button" type="submit">应用</button>
+            </footer>
+          </form>
+        </div>
+        <div class="control-group layout-control" aria-label="日志布局">
+          <button class="is-active" type="button" data-layout="horizontal" title="左右布局" aria-label="左右布局">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
+            左右
+          </button>
+          <button type="button" data-layout="vertical" title="上下布局" aria-label="上下布局">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/></svg>
+            上下
+          </button>
+        </div>
+        <div class="control-group font-control" aria-label="日志字体大小">
+          <button type="button" id="fontDecrease" title="减小字体" aria-label="减小字体">A−</button>
+          <output id="fontSizeLabel">16px</output>
+          <button type="button" id="fontIncrease" title="增大字体" aria-label="增大字体">A+</button>
+        </div>
+        <button class="toolbar-button" id="closeViewerButton" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          返回控制台
+        </button>
+      </div>
+    </header>
+
+    <main class="viewer-main layout-horizontal" id="viewerMain" aria-live="polite"></main>
+
+    <aside class="metrics-drawer" id="metricsDrawer" aria-label="Pod 运行监控" hidden>
+      <header class="metrics-drawer-header">
+        <div class="metrics-drawer-title">
+          <small>RUNTIME TELEMETRY</small>
+          <div><strong>Pod 运行监控</strong><span id="metricsContext">按需采样 CPU、内存与 JVM GC</span></div>
+        </div>
+        <div class="metrics-drawer-actions">
+          <span class="metrics-refresh-state" id="metricsRefreshState"><i></i><b>PAUSED</b></span>
+          <button type="button" id="metricsRefreshButton">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M18.5 9A7 7 0 0 0 6 7M5.5 15A7 7 0 0 0 18 17"/></svg>
+            立即刷新
+          </button>
+          <button type="button" id="metricsCloseButton">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+            关闭
+          </button>
+        </div>
+      </header>
+      <div class="metrics-grid" id="metricsGrid"></div>
+    </aside>
+
+    <template id="logPaneTemplate">
+      <article class="log-pane">
+        <header class="pane-header">
+          <div class="pane-identity">
+            <span class="pane-stream-state"><i></i><b>CONNECTING</b></span>
+            <div>
+              <strong class="pane-pod-name"></strong>
+              <code class="pane-command"></code>
+            </div>
+          </div>
+          <div class="pane-actions">
+            <button type="button" data-action="copy" title="复制当前日志" aria-label="复制当前日志">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            </button>
+            <button type="button" data-action="clear" title="清空当前显示" aria-label="清空当前显示">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M8 10v7M12 10v7M16 10v7M6 7l1 13h10l1-13"/></svg>
+            </button>
+            <button class="close-pane" type="button" data-action="close" title="关闭此日志进程" aria-label="关闭此日志进程">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+              关闭
+            </button>
+          </div>
+        </header>
+        <div class="log-output" tabindex="0" aria-label="实时日志内容">
+          <button class="history-loader" type="button" data-action="history">↑ 向上滚动加载更早日志</button>
+          <div class="log-waiting"><span></span>正在连接并读取最近 500 行…</div>
+        </div>
+        <footer class="pane-footer">
+          <span class="history-summary">已加载最近 <b>500</b> 行</span>
+          <button class="new-lines-button" type="button" data-action="latest" hidden>↓ 回到最新</button>
+          <span class="line-counter">0 行</span>
+        </footer>
+      </article>
+    </template>
+
+    <div class="viewer-toast" id="viewerToast" role="status" aria-live="polite"></div>
+    <script type="module" src="logs.js"></script>
+  </body>
+</html>
